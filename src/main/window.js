@@ -191,7 +191,8 @@ function startViewportBridge(win, connection) {
         .loadURL(target, { userAgent: USER_AGENT })
         .catch((e) => vlog(`navigation failed: ${e.message}`));
     };
-    const handle = startNativeViewport({ client, baseUrl: connection.url, navigate, log: vlog });
+    const assignView = require('./viewport/doorbell-popup')(win, navigate, vlog, connection.url);
+    const handle = startNativeViewport({ client, baseUrl: connection.url, navigate: assignView, log: vlog });
 
     // Best-effort "Show Shared Multiviews" enforcement result (from the
     // AdoptionClient's post-online admin-api call). Recorded so config.html can
