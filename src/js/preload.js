@@ -212,6 +212,35 @@ window.addEventListener(
   { once: true },
 );
 
+// Capture the tile click before Protect expands it inside the dashboard.
+function installCameraFullscreenToggle() {
+  let selected = null;
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement !== selected) selected = null;
+  });
+  window.addEventListener('click', (event) => {
+    if (!event.isTrusted || event.button !== 0 || !location.pathname.startsWith('/protect/dashboard')) return;
+    if (selected && document.fullscreenElement === selected) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      document.exitFullscreen().catch(console.warn);
+      return;
+    }
+    if (document.fullscreenElement || event.target.closest?.('button, a, input, [role="button"][aria-label]')) return;
+    // Protect renders labels and transparent overlays above the video.
+    const tile = document.elementsFromPoint(event.clientX, event.clientY)
+      .find(el => el.tagName === 'VIDEO' || el.closest('[class*="ViewportPlayerSwitcher__Root"]'));
+    const root = tile?.closest('[class*="ViewportPlayerSwitcher__Root"]');
+    const video = tile?.tagName === 'VIDEO' ? tile : [...(root?.querySelectorAll('video') || [])]
+      .find(v => v.videoWidth && v.getBoundingClientRect().width);
+    if (!video || !video.videoWidth) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    selected = video;
+    video.requestFullscreen().catch(err => { selected = null; console.warn(err); });
+  }, true);
+}
+
 /**
  * Detects the running Unifi Protect version and delegates to the matching
  * fullscreen handler. Also manages the loading overlay lifecycle.
@@ -253,6 +282,7 @@ async function startLiveviewAutomation() {
     window.location.href = config.url;
   }
 
+  if (vpName && location.origin === new URL(config.url).origin) installCameraFullscreenToggle();
   console.log('[upv] starting liveview automation for:', document.URL);
   setOverlayStatus('Connecting\u2026', 'Waiting for Unifi Protect to load');
 
